@@ -72,6 +72,8 @@ var transitions = map[State]map[State]struct{}{
 	Canceled:      set(Eligible),
 	Indeterminate: set(Eligible, Succeeded, Failed, DeadLettered),
 	DeadLettered:  set(Eligible),
+	Skipped:       set(),
+	RolledBack:    set(),
 }
 
 func set(states ...State) map[State]struct{} {

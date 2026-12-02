@@ -1415,7 +1415,7 @@ func TestFleetDoesNotReplayExpiredUnknownWorkByDefault(t *testing.T) {
 		executed <- struct{}{}
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	fleet, err := sequencer.NewFleet(plan, store, sequencer.FleetOptions{
 		RunnerOptions: sequencer.RunnerOptions{Owner: "replacement", Clock: newManualClock(initial.Add(2 * time.Second))},
 		ClaimInterval: time.Millisecond, RenewInterval: time.Millisecond, ShutdownWait: time.Second,

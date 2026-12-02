@@ -337,7 +337,7 @@ func TestHandlerValidationAndFailureResponses(t *testing.T) {
 		t.Fatalf("New(nil authorizer) error = %v", err)
 	}
 	controller := &controllerStub{err: errors.New("controller")}
-	handler, _ := sequencehttp.New(controller, authorizerStub{})
+	handler := succeeded[*sequencehttp.Handler](t)(sequencehttp.New(controller, authorizerStub{}))
 	tests := []struct {
 		method string
 		path   string
@@ -378,7 +378,7 @@ func TestHandlerValidationAndFailureResponses(t *testing.T) {
 	if response.Code != http.StatusAccepted || controller.reset.OperationID != "a" {
 		t.Fatalf("reset status = %d, request = %+v", response.Code, controller.reset)
 	}
-	denied, _ := sequencehttp.New(controller, authorizerStub{err: errors.New("denied")})
+	denied := succeeded[*sequencehttp.Handler](t)(sequencehttp.New(controller, authorizerStub{err: errors.New("denied")}))
 	response = httptest.NewRecorder()
 	denied.ServeHTTP(response, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/operations/a/reset", nil))
 	if response.Code != http.StatusForbidden {
@@ -501,3 +501,15 @@ type failingWriter struct{ header http.Header }
 func (writer *failingWriter) Header() http.Header       { return writer.header }
 func (writer *failingWriter) WriteHeader(int)           {}
 func (writer *failingWriter) Write([]byte) (int, error) { return 0, errors.New("write") }
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
+}

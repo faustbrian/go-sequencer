@@ -90,7 +90,7 @@ func TestAdapterFailureAndValidationPaths(t *testing.T) {
 	if _, err := goidempotency.New(nil); !errors.Is(err, goidempotency.ErrInvalidAdapter) {
 		t.Fatalf("New(nil) error = %v", err)
 	}
-	adapter, _ := goidempotency.New(&gateStub{})
+	adapter := succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{}))
 	if err := adapter.Do(context.Background(), "", func(context.Context) error { return nil }); !errors.Is(err, goidempotency.ErrInvalidAdapter) {
 		t.Fatalf("Do(empty) error = %v", err)
 	}
@@ -98,12 +98,12 @@ func TestAdapterFailureAndValidationPaths(t *testing.T) {
 		t.Fatalf("Do(nil) error = %v", err)
 	}
 	cause := errors.New("unavailable")
-	adapter, _ = goidempotency.New(&gateStub{execute: true, beginErr: cause})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{execute: true, beginErr: cause}))
 	if err := adapter.Do(context.Background(), "key", func(context.Context) error { return nil }); !errors.Is(err, cause) {
 		t.Fatalf("begin error = %v", err)
 	}
 	called := false
-	adapter, _ = goidempotency.New(&gateStub{})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{}))
 	if err := adapter.Do(context.Background(), "key", func(context.Context) error {
 		called = true
 		return nil
@@ -111,7 +111,7 @@ func TestAdapterFailureAndValidationPaths(t *testing.T) {
 		t.Fatalf("unacquired key error = %v, called = %t", err, called)
 	}
 	called = false
-	adapter, _ = goidempotency.New(&gateStub{execute: true, nilToken: true})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{execute: true, nilToken: true}))
 	if err := adapter.Do(context.Background(), "key", func(context.Context) error {
 		called = true
 		return nil
@@ -119,11 +119,11 @@ func TestAdapterFailureAndValidationPaths(t *testing.T) {
 		t.Fatalf("nil token error = %v, called = %t", err, called)
 	}
 	execution, failure := errors.New("execution"), errors.New("record failure")
-	adapter, _ = goidempotency.New(&gateStub{execute: true})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{execute: true}))
 	if err := adapter.Do(context.Background(), "key", func(context.Context) error { return execution }); !errors.Is(err, execution) {
 		t.Fatalf("recorded execution error = %v", err)
 	}
-	adapter, _ = goidempotency.New(&gateStub{execute: true, failErr: failure})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{execute: true, failErr: failure}))
 	err := adapter.Do(context.Background(), "key", func(context.Context) error { return execution })
 	if !errors.Is(err, execution) || !errors.Is(err, failure) {
 		t.Fatalf("execution error = %v", err)
@@ -131,7 +131,7 @@ func TestAdapterFailureAndValidationPaths(t *testing.T) {
 	if !errors.Is(err, sequencer.ErrUnknownResult) {
 		t.Fatalf("execution error = %v, want ErrUnknownResult", err)
 	}
-	adapter, _ = goidempotency.New(&gateStub{execute: true, completeErr: cause})
+	adapter = succeeded[*goidempotency.Adapter](t)(goidempotency.New(&gateStub{execute: true, completeErr: cause}))
 	if err := adapter.Do(context.Background(), "key", func(context.Context) error { return nil }); !errors.Is(err, cause) || !errors.Is(err, sequencer.ErrUnknownResult) {
 		t.Fatalf("complete error = %v", err)
 	}
@@ -184,4 +184,16 @@ func (gate *blockingCleanupGate) block(ctx context.Context) error {
 	}
 	<-ctx.Done()
 	return ctx.Err()
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

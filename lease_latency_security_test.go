@@ -150,7 +150,7 @@ func TestRunnerAndFleetCompletionSurvivesInterveningRenewal(t *testing.T) {
 	for _, fleetMode := range []bool{false, true} {
 		t.Run(fmt.Sprintf("fleet=%t", fleetMode), func(t *testing.T) {
 			spec := validSpec("timestamp.concurrent-renewal")
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := &interveningRenewalStore{Store: memory.New()}
 			options := sequencer.RunnerOptions{Owner: "owner"}
 			if !fleetMode {
@@ -211,7 +211,7 @@ func (store *completionWinsRenewalStore) RenewLease(ctx context.Context, ownersh
 	close(store.entered)
 	<-store.committed
 	defer close(store.returned)
-	return store.Store.RenewLease(context.Background(), ownership, time.Now(), duration)
+	return store.Store.RenewLease(context.Background(), ownership, time.Now(), duration) //nolint:contextcheck // the delayed renewal deliberately outlives the caller's context to race the completed claim.
 }
 
 func (store *completionWinsRenewalStore) Complete(ctx context.Context, completion sequencer.Completion) error {
@@ -233,7 +233,7 @@ func TestCommittedCompletionWinsConcurrentRenewal(t *testing.T) {
 			t.Run(fmt.Sprintf("fleet=%t/persistence-clock=%t", fleetMode, persistenceClock), func(t *testing.T) {
 				spec := validSpec("completion.wins")
 				spec.Policy.Timeout = 10 * time.Millisecond
-				plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+				plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 				store := &completionWinsRenewalStore{Store: memory.New(), entered: make(chan struct{}), committed: make(chan struct{}), returned: make(chan struct{}), persistenceClock: persistenceClock}
 				completed := make(chan sequencer.Event, 1)
 				options := sequencer.RunnerOptions{Owner: "owner", LeaseDuration: 300 * time.Millisecond, Observers: []sequencer.Observer{sequencer.ObserverFunc(func(event sequencer.Event) {
@@ -292,7 +292,7 @@ func TestCommittedCompletionWinsConcurrentRenewal(t *testing.T) {
 
 func TestRunnerRejectsNonrenewableStoreBeforeEffects(t *testing.T) {
 	store := memory.New()
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("lease.required")}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("lease.required")}, sequencer.PlanOptions{}))
 	if _, err := sequencer.NewRunner(plan, &nonrenewableSecurityStore{Store: store}, sequencer.RunnerOptions{Owner: "owner"}); !errors.Is(err, sequencer.ErrInvalidRunner) {
 		t.Fatalf("nonrenewable store constructor=%v", err)
 	}
@@ -308,7 +308,7 @@ func TestStandaloneRenewalLossDoesNotStartHandler(t *testing.T) {
 		called = true
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
 	runner, err := sequencer.NewRunner(plan, sequencertest.NewFaultStore(store, sequencertest.Faults{RenewLease: sequencer.ErrStaleOwner}), sequencer.RunnerOptions{Owner: "owner"})
 	if err != nil {
@@ -350,7 +350,7 @@ func (store *settlementRenewalLossStore) Complete(ctx context.Context, completio
 func TestStandaloneRenewalLossDuringSettlementFailsClosed(t *testing.T) {
 	spec := validSpec("lease.loss-settlement")
 	spec.Policy.Timeout = 10 * time.Millisecond
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := &settlementRenewalLossStore{Store: memory.New(), lost: make(chan struct{})}
 	runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", LeaseDuration: 60 * time.Millisecond})
 	if err != nil {
@@ -365,7 +365,7 @@ func TestStandaloneRenewalLossDuringSettlementFailsClosed(t *testing.T) {
 func TestFleetRenewalLossDuringSettlementFailsClosed(t *testing.T) {
 	spec := validSpec("fleet.lease-loss-settlement")
 	spec.Policy.Timeout = 10 * time.Millisecond
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := &settlementRenewalLossStore{Store: memory.New(), lost: make(chan struct{})}
 	fleet, err := sequencer.NewFleet(plan, store, sequencer.FleetOptions{RunnerOptions: sequencer.RunnerOptions{Owner: "owner", LeaseDuration: 60 * time.Millisecond}, ClaimInterval: time.Millisecond, ShutdownWait: time.Second})
 	if err != nil {
@@ -429,7 +429,7 @@ func TestStandaloneLeaseCoversPreHandlerAndSettlementLatency(t *testing.T) {
 				<-release
 				return sequencer.Output{}, nil
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := &delayedLeaseStore{Store: memory.New()}
 			switch phase {
 			case "claim-return":
@@ -463,7 +463,7 @@ func TestFleetLeaseCoversPreHandlerAndSettlementLatency(t *testing.T) {
 				<-release
 				return sequencer.Output{}, nil
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := &delayedLeaseStore{Store: memory.New()}
 			switch phase {
 			case "claim-return":

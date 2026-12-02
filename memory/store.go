@@ -159,7 +159,7 @@ func (store *Store) setState(current *entry, state sequencer.State) {
 		return
 	}
 	if isActive {
-		store.activeCompensations[*current.record.Compensates]++
+		store.activeCompensations[*current.record.Compensates]++ //nolint:nilaway // every caller passes an entry from a nil-checked lookup or, in lease recovery, from an identifier the lease queue holds only for registered entries.
 		return
 	}
 	store.activeCompensations[*current.record.Compensates]--
@@ -237,7 +237,7 @@ func (store *Store) ClaimNext(ctx context.Context, request sequencer.ClaimReques
 		if current.record.Compensates != nil && current.compensationFencing == 0 {
 			// Dependency readiness above proves this exact forward definition exists.
 			forward := store.entries[key{current.record.Compensates.ID, current.record.Compensates.Version}]
-			current.compensationFencing = forward.record.Fencing
+			current.compensationFencing = forward.record.Fencing //nolint:nilaway // dependency readiness above proves this forward definition is registered.
 		}
 		from := current.record.State
 		store.setState(current, sequencer.Claimed)
@@ -421,8 +421,8 @@ func (store *Store) RecoverExpired(ctx context.Context, now time.Time) (int, err
 		identifier, ok := store.popExpiredLease(now)
 		if ok {
 			current := store.entries[identifier]
-			from := current.record.State
-			attempt := &current.attempts[len(current.attempts)-1]
+			from := current.record.State                          //nolint:nilaway // the lease queue holds identifiers only for registered entries.
+			attempt := &current.attempts[len(current.attempts)-1] //nolint:nilaway // the lease queue holds identifiers only for registered entries.
 			attempt.State = sequencer.Indeterminate
 			attempt.CompletedAt = now
 			attempt.ErrorDetail = sequencer.ErrUnknownResult.Error()
@@ -531,7 +531,7 @@ func (store *Store) Reset(ctx context.Context, request sequencer.ResetRequest) e
 		// exists and binds a nonzero generation before the compensation can
 		// reach a resettable state.
 		forward := store.entries[key{current.record.Compensates.ID, current.record.Compensates.Version}]
-		if (forward.record.State != sequencer.Succeeded && forward.record.State != sequencer.Skipped) ||
+		if (forward.record.State != sequencer.Succeeded && forward.record.State != sequencer.Skipped) || //nolint:nilaway // a claimed compensation proves its forward definition is registered.
 			current.compensationFencing != forward.record.Fencing {
 			return sequencer.ErrResetForbidden
 		}
@@ -643,7 +643,7 @@ func (current *entry) transitionBoundary() time.Time {
 }
 
 func (current *entry) appendAudit(from, to sequencer.State, at time.Time, actor, reason string) {
-	current.audit = append(current.audit, sequencer.AuditEvent{
+	current.audit = append(current.audit, sequencer.AuditEvent{ //nolint:nilaway // every caller appends to an entry from a nil-checked lookup or, in lease recovery, from an identifier the lease queue holds only for registered entries.
 		OperationID: current.record.ID, Version: current.record.Version,
 		Attempt: current.record.AttemptNumber, From: from, To: to, At: at,
 		Owner: current.record.Owner, Fencing: current.record.Fencing,

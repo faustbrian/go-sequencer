@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- Give the terminal `Skipped` and `RolledBack` states explicit empty
+  transition sets for the Golib lint floor. Allowed transitions are
+  unchanged.
+
 ### Documentation
 
 - Clarify copied metadata versus borrowed callbacks, fenced ownership and

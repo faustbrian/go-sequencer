@@ -70,7 +70,7 @@ func TestUnsafeClaimOwnersHaveNoEffects(t *testing.T) {
 			if err == nil || !reflect.DeepEqual(before, after) || !reflect.DeepEqual(historyBefore, historyAfter) || !reflect.DeepEqual(auditBefore, auditAfter) {
 				t.Fatal("unsafe owner accepted or changed durable state")
 			}
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("owner.runner")}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("owner.runner")}, sequencer.PlanOptions{}))
 			if _, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: owner}); err == nil {
 				t.Fatal("unsafe runner owner accepted")
 			}
@@ -92,7 +92,7 @@ func TestBlockingObserversDoNotDelayRunnerOrFleetStart(t *testing.T) {
 				started <- struct{}{}
 				return sequencer.Output{}, nil
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			observers := make([]sequencer.Observer, 128)
 			for index := range observers {
 				observers[index] = sequencer.ObserverFunc(func(sequencer.Event) { <-release })
@@ -268,7 +268,7 @@ func TestTransactionManagerCannotAdmitLateCallback(t *testing.T) {
 		calls.Add(1)
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	var saved func(context.Context, any) error
 	runner, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner", Transactions: securityTransactions(func(_ context.Context, callback func(context.Context, any) error) error { saved = callback; return nil })})
 	if err != nil {
@@ -294,7 +294,7 @@ func TestTransactionManagerEarlyReturnRetainsUnknownCallback(t *testing.T) {
 		<-release
 		return sequencer.Output{Summary: "must not escape"}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
 	runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", HandlerStopWait: time.Millisecond, Transactions: securityTransactions(func(ctx context.Context, callback func(context.Context, any) error) error {
 		go func() { defer close(callbackDone); _ = callback(ctx, struct{}{}) }()

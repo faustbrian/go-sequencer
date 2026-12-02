@@ -78,7 +78,7 @@ func TestAdapterValidationAndFailurePaths(t *testing.T) {
 	if _, err := golease.New(nil); !errors.Is(err, golease.ErrInvalidAdapter) {
 		t.Fatalf("New(nil) error = %v", err)
 	}
-	adapter, _ := golease.New(acquirerStub{handle: &handleStub{owner: "owner", fencing: 1}})
+	adapter := succeeded[*golease.Adapter](t)(golease.New(acquirerStub{handle: &handleStub{owner: "owner", fencing: 1}}))
 	if err := adapter.WithClaim(context.Background(), "", time.Second, func(context.Context, golease.Ownership) error { return nil }); !errors.Is(err, golease.ErrInvalidAdapter) {
 		t.Fatalf("invalid input error = %v", err)
 	}
@@ -89,12 +89,12 @@ func TestAdapterValidationAndFailurePaths(t *testing.T) {
 		t.Fatalf("nil execute error = %v", err)
 	}
 	cause := errors.New("unavailable")
-	adapter, _ = golease.New(acquirerStub{err: cause})
+	adapter = succeeded[*golease.Adapter](t)(golease.New(acquirerStub{err: cause}))
 	if err := adapter.WithClaim(context.Background(), "key", time.Second, func(context.Context, golease.Ownership) error { return nil }); !errors.Is(err, cause) {
 		t.Fatalf("acquire error = %v", err)
 	}
 	for _, handle := range []golease.Handle{nil, &handleStub{fencing: 1}, &handleStub{owner: "owner"}} {
-		adapter, _ = golease.New(acquirerStub{handle: handle})
+		adapter = succeeded[*golease.Adapter](t)(golease.New(acquirerStub{handle: handle}))
 		if err := adapter.WithClaim(context.Background(), "key", time.Second, func(context.Context, golease.Ownership) error { return nil }); !errors.Is(err, golease.ErrInvalidAdapter) {
 			t.Fatalf("invalid handle %+v error = %v", handle, err)
 		}
@@ -103,7 +103,7 @@ func TestAdapterValidationAndFailurePaths(t *testing.T) {
 		}
 	}
 	execution, release := errors.New("execution"), errors.New("release")
-	adapter, _ = golease.New(acquirerStub{handle: &handleStub{owner: "owner", fencing: 1, releaseErr: release}})
+	adapter = succeeded[*golease.Adapter](t)(golease.New(acquirerStub{handle: &handleStub{owner: "owner", fencing: 1, releaseErr: release}}))
 	err := adapter.WithClaim(context.Background(), "key", time.Second, func(context.Context, golease.Ownership) error { return execution })
 	if !errors.Is(err, execution) || !errors.Is(err, release) {
 		t.Fatalf("joined error = %v", err)
@@ -153,4 +153,16 @@ func (handle *blockingHandle) Release(ctx context.Context) error {
 	}
 	<-ctx.Done()
 	return ctx.Err()
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

@@ -18,7 +18,7 @@ func (queue leaseQueue) Len() int { return len(queue) }
 
 func (queue leaseQueue) Less(left, right int) bool {
 	return cmp.Or(
-		queue[left].expiresAt.Compare(queue[right].expiresAt),
+		queue[left].expiresAt.Compare(queue[right].expiresAt), //nolint:nilaway // Pop nils only the slot it cuts off the slice, so every indexed lease is non-nil.
 		cmp.Compare(queue[left].identifier.id, queue[right].identifier.id),
 		cmp.Compare(queue[left].identifier.version, queue[right].identifier.version),
 	) < 0
@@ -60,7 +60,7 @@ func (store *Store) setLease(identifier key, expiresAt time.Time) {
 
 func (store *Store) clearLease(identifier key) {
 	entry := store.leased[identifier]
-	heap.Remove(&store.leases, entry.index)
+	heap.Remove(&store.leases, entry.index) //nolint:nilaway // the only caller, Complete, reaches here for an owned unexpired claim, whose lease setLease recorded.
 	delete(store.leased, identifier)
 }
 

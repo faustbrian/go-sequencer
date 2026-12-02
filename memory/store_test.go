@@ -147,7 +147,7 @@ func TestLiveTransitionTimestampSurvivesInterveningRenewal(t *testing.T) {
 	for _, transition := range []string{"mark", "complete"} {
 		t.Run(transition, func(t *testing.T) {
 			store := memory.New()
-			register(t, store, "timestamp", "sha256:timestamp", base)
+			register(t, store, "timestamp", "sha256:timestamp", base) //nolint:contextcheck // register is a setup helper bound to the test's own context.
 			claim, err := store.ClaimNext(ctx, sequencer.ClaimRequest{OperationIDs: []sequencer.OperationID{"timestamp"}, Owner: "owner", Now: base, LeaseDuration: time.Minute})
 			if err != nil {
 				t.Fatal(err)
@@ -246,7 +246,7 @@ func TestStoreRejectsOwnershipWritesAtLeaseExpiry(t *testing.T) {
 	now := time.Date(2026, 8, 9, 10, 0, 0, 0, time.UTC)
 	newClaim := func(id sequencer.OperationID) (*memory.Store, sequencer.Claim) {
 		store := memory.New()
-		register(t, store, id, "sha256:"+string(id), now)
+		register(t, store, id, "sha256:"+string(id), now) //nolint:contextcheck // register is a setup helper bound to the test's own context.
 		claim, err := store.ClaimNext(ctx, sequencer.ClaimRequest{
 			OperationIDs: []sequencer.OperationID{id}, Owner: "expired-owner",
 			Now: now, LeaseDuration: time.Minute,
@@ -851,7 +851,7 @@ func TestStoreCompleteBoundsAuditMetadataWithoutChangingState(t *testing.T) {
 	newRunning := func() (*memory.Store, sequencer.Claim) {
 		t.Helper()
 		store := memory.New()
-		register(t, store, "bounded-completion", "sha256:bounded", now)
+		register(t, store, "bounded-completion", "sha256:bounded", now) //nolint:contextcheck // register is a setup helper bound to the test's own context.
 		claim, err := store.ClaimNext(ctx, sequencer.ClaimRequest{
 			OperationIDs: []sequencer.OperationID{"bounded-completion"}, Owner: "owner",
 			Now: now, LeaseDuration: time.Minute,
@@ -1100,7 +1100,7 @@ func TestStoreReplaysExpiredWorkOnlyForExplicitIdempotencyPolicy(t *testing.T) {
 	record, _ := store.Snapshot(ctx, registration.ID, registration.Version)
 	history, _ := store.History(ctx, registration.ID, registration.Version, 10)
 	audit, _ := store.Audit(ctx, registration.ID, registration.Version, 10)
-	if record.State != sequencer.Eligible || history[0].State != sequencer.Indeterminate || audit[len(audit)-2].To != sequencer.Indeterminate || audit[len(audit)-1].From != sequencer.Indeterminate || audit[len(audit)-1].To != sequencer.Eligible {
+	if record.State != sequencer.Eligible || len(history) == 0 || len(audit) < 2 || history[0].State != sequencer.Indeterminate || audit[len(audit)-2].To != sequencer.Indeterminate || audit[len(audit)-1].From != sequencer.Indeterminate || audit[len(audit)-1].To != sequencer.Eligible {
 		t.Fatalf("record = %+v, history = %+v, audit = %+v", record, history, audit)
 	}
 }
@@ -1436,7 +1436,7 @@ func register(t *testing.T, store *memory.Store, id sequencer.OperationID, check
 	if !sequencer.ValidChecksum(checksum) {
 		checksum = testChecksum(checksum)
 	}
-	if err := store.Register(context.Background(), []sequencer.Registration{{ID: id, Version: 1, Checksum: checksum}}, now); err != nil {
+	if err := store.Register(t.Context(), []sequencer.Registration{{ID: id, Version: 1, Checksum: checksum}}, now); err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
 }

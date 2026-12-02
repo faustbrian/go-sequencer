@@ -99,7 +99,7 @@ func TestRunnerObserverClassifiesContextCancellation(t *testing.T) {
 			spec.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 				return sequencer.Output{}, context.Canceled
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			events := make(chan sequencer.Event, 4)
 			store := memory.New()
 			options := sequencer.RunnerOptions{Owner: "owner", Observers: []sequencer.Observer{sequencer.ObserverFunc(func(event sequencer.Event) { events <- event })}}

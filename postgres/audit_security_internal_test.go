@@ -27,17 +27,20 @@ func (tx *ownerCaptureTx) QueryRow(ctx context.Context, sql string, args ...any)
 	if strings.Contains(sql, "WITH requested AS") {
 		index = 4
 	}
+	if len(args) <= index {
+		panic("owner capture: too few query arguments")
+	}
 	tx.owners = append(tx.owners, args[index].(string))
 	return tx.fakeTx.QueryRow(ctx, sql, args...)
 }
 
 func (tx *ownerCaptureTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
 	switch {
-	case strings.Contains(sql, "INSERT INTO sequencer_attempts"):
+	case strings.Contains(sql, "INSERT INTO sequencer_attempts") && len(args) > 3:
 		tx.owners = append(tx.owners, args[3].(string))
-	case strings.Contains(sql, "INSERT INTO sequencer_audit_events"):
+	case strings.Contains(sql, "INSERT INTO sequencer_audit_events") && len(args) > 8:
 		tx.owners = append(tx.owners, args[6].(string), args[8].(string))
-	case strings.Contains(sql, "UPDATE sequencer_attempts"):
+	case strings.Contains(sql, "UPDATE sequencer_attempts") && len(args) > 3:
 		tx.owners = append(tx.owners, args[3].(string))
 	}
 	return tx.fakeTx.Exec(ctx, sql, args...)
@@ -66,7 +69,7 @@ func TestPostgresClaimAndStartPreserveOwnerParameters(t *testing.T) {
 }
 
 func (tx *auditCaptureTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
-	if strings.Contains(sql, "INSERT INTO sequencer_audit_events") {
+	if strings.Contains(sql, "INSERT INTO sequencer_audit_events") && len(args) > 9 {
 		tx.actor, _ = args[8].(string)
 		tx.reason, _ = args[9].(string)
 	}

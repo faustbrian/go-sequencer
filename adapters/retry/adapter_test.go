@@ -48,8 +48,8 @@ func TestAdapterValidationAndPolicyFailure(t *testing.T) {
 		t.Fatalf("New(nil) error = %v", err)
 	}
 	policy := &policyStub{err: errors.New("budget")}
-	adapter, _ := goretry.New(policy)
-	budget, _ := sequencer.NewExecutionBudget(1)
+	adapter := succeeded[*goretry.Adapter](t)(goretry.New(policy))
+	budget := succeeded[*sequencer.ExecutionBudget](t)(sequencer.NewExecutionBudget(1))
 	if err := adapter.Do(context.Background(), budget, nil); !errors.Is(err, goretry.ErrInvalidAdapter) {
 		t.Fatalf("Do(nil) error = %v", err)
 	}
@@ -100,4 +100,16 @@ func (policy *policyStub) Do(ctx context.Context, operation func(context.Context
 		return policy.err
 	}
 	return operation(ctx)
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

@@ -112,12 +112,12 @@ func TestStoreDeferredRetryResetAndDefensiveCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	history, _ := store.History(ctx, "a", 1, 10)
-	if history[0].Output.Metadata["count"] != "1" {
+	if len(history) == 0 || history[0].Output.Metadata["count"] != "1" {
 		t.Fatalf("stored metadata = %+v", history[0].Output.Metadata)
 	}
 	history[0].Output.Metadata["count"] = "mutated"
 	history, _ = store.History(ctx, "a", 1, 10)
-	if history[0].Output.Metadata["count"] != "1" {
+	if len(history) == 0 || history[0].Output.Metadata["count"] != "1" {
 		t.Fatal("history output is mutable")
 	}
 	if err := store.Reset(ctx, sequencer.ResetRequest{OperationID: "a", Version: 1, Actor: "operator", Reason: "approved", At: now.Add(2 * time.Minute)}); err != nil {

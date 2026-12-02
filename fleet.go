@@ -144,7 +144,7 @@ func NewFleet(plan *Plan, store LeaseStore, options FleetOptions) (*Fleet, error
 		return nil, ErrInvalidFleet
 	}
 	operations := make(map[OperationID]Operation, len(plan.operations))
-	for _, operation := range plan.operations {
+	for _, operation := range plan.operations { //nolint:nilaway // NewRunner above returns an error for a nil plan, so plan is non-nil here.
 		operations[operation.spec.ID] = operation
 	}
 	return &Fleet{
@@ -345,8 +345,8 @@ func (fleet *Fleet) Run(ctx context.Context) error {
 			fleet.setState(RunnerFailed)
 			return ErrDefinitionDrift
 		}
-		if !fleet.admitClaim(workContext, renewalContext, operation, claim, results, now) {
-			settlementErr := fleet.settleUnadmittedClaim(claim, operation.spec.Channel)
+		if !fleet.admitClaim(workContext, renewalContext, operation, claim, results, now) { //nolint:contextcheck // claimed work runs on fleet-owned contexts so draining is not cut short by Run's caller; WithoutCancel would expose caller values to operation handlers.
+			settlementErr := fleet.settleUnadmittedClaim(claim, operation.spec.Channel) //nolint:contextcheck // settlement runs on a fresh bounded context after admission closed; WithoutCancel would expose caller values to the caller-supplied store.
 			cancelWork()
 			drainErr := fleet.waitForDrain(results, active)
 			cancelRenewals()
@@ -450,7 +450,7 @@ func (fleet *Fleet) waitForDrain(results <-chan error, active uint64) error {
 }
 
 func (fleet *Fleet) executeClaim(ctx, renewalParent context.Context, operation Operation, claim Claim) (resultErr error) {
-	attemptParent := ctx
+	attemptParent := ctx //nolint:contextcheck // drain-only operations must not see caller cancellation; WithoutCancel would expose caller values to the operation handler.
 	if operation.spec.Policy.Cancellation == CancellationDrainOnly {
 		attemptParent = context.Background()
 	}

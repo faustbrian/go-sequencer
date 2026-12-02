@@ -277,7 +277,7 @@ func TestAdaptersRejectInvalidInputAndPropagateTransportErrors(t *testing.T) {
 		t.Fatalf("NewDispatcher(topic overflow) error = %v", err)
 	}
 	publisher := &publisherStub{err: errors.New("publish")}
-	dispatcher, _ := goqueue.NewDispatcher(publisher, "topic")
+	dispatcher := succeeded[*goqueue.Dispatcher](t)(goqueue.NewDispatcher(publisher, "topic"))
 	for _, request := range []goqueue.Request{
 		{Version: 1, Checksum: queueChecksum("sum")},
 		{OperationID: "a", Checksum: queueChecksum("sum")},
@@ -294,7 +294,7 @@ func TestAdaptersRejectInvalidInputAndPropagateTransportErrors(t *testing.T) {
 	if _, err := goqueue.NewWorker(nil); !errors.Is(err, goqueue.ErrInvalidAdapter) {
 		t.Fatalf("NewWorker(nil) error = %v", err)
 	}
-	worker, _ := goqueue.NewWorker(&executorStub{})
+	worker := succeeded[*goqueue.Worker](t)(goqueue.NewWorker(&executorStub{}))
 	valid := goqueue.Message{OperationID: "a", Version: 1, Checksum: queueChecksum("sum"), DeliveryID: "delivery"}
 	if disposition, err := worker.HandleDelivery(context.Background(), valid, nil); disposition != goqueue.Unsettled || !errors.Is(err, goqueue.ErrInvalidAdapter) {
 		t.Fatalf("HandleDelivery(nil settlement) = %v, %v", disposition, err)
@@ -424,4 +424,16 @@ func (executor *ledgerExecutor) ExecuteMessage(ctx context.Context, message goqu
 func (executor *executorStub) ExecuteMessage(_ context.Context, message goqueue.Message) error {
 	executor.message = message
 	return executor.err
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

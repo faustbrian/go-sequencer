@@ -237,7 +237,7 @@ func TestRunnerRetriesTypedFailuresWithinBudget(t *testing.T) {
 		}
 		return sequencer.Output{Summary: "recovered"}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := &completionInspectStore{Store: memory.New()}
 	runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica", Clock: newManualClock(time.Now())})
 	if err != nil {
@@ -460,9 +460,9 @@ func TestRunnerInlineRetryableFailureDoesNotStartADurableRetry(t *testing.T) {
 		invocations++
 		return sequencer.Output{}, sequencer.Retry(errors.New("inline owner exhausted"))
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
-	runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "pod"})
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "pod"}))
 	if _, err := runner.Execute(context.Background()); !errors.Is(err, sequencer.ErrRetryable) {
 		t.Fatalf("Execute() error = %v", err)
 	}
@@ -507,8 +507,8 @@ func TestRunnerPinsLocalRegistryAcrossRollingDeploymentAndRollback(t *testing.T)
 		t.Fatalf("old binary executions = %v", executed)
 	}
 
-	newPlan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{operation(2, checksumFor("v2"))}, sequencer.PlanOptions{})
-	newRunner, _ := sequencer.NewRunner(newPlan, store, sequencer.RunnerOptions{Owner: "new-pod"})
+	newPlan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{operation(2, checksumFor("v2"))}, sequencer.PlanOptions{}))
+	newRunner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(newPlan, store, sequencer.RunnerOptions{Owner: "new-pod"}))
 	if _, err := newRunner.Execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -521,8 +521,8 @@ func TestRunnerPinsLocalRegistryAcrossRollingDeploymentAndRollback(t *testing.T)
 	if len(executed) != 2 {
 		t.Fatalf("rollback executions = %v, want no re-execution", executed)
 	}
-	driftPlan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{operation(1, checksumFor("changed"))}, sequencer.PlanOptions{})
-	driftRunner, _ := sequencer.NewRunner(driftPlan, store, sequencer.RunnerOptions{Owner: "drifted-pod"})
+	driftPlan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{operation(1, checksumFor("changed"))}, sequencer.PlanOptions{}))
+	driftRunner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(driftPlan, store, sequencer.RunnerOptions{Owner: "drifted-pod"}))
 	if _, err := driftRunner.Execute(context.Background()); !errors.Is(err, sequencer.ErrChecksumDrift) {
 		t.Fatalf("drifted Execute() error = %v", err)
 	}
@@ -540,7 +540,7 @@ func TestRunnerUsesOneLocalTransactionPerAttempt(t *testing.T) {
 		}
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	manager := &transactionManager{transaction: tx}
 	runner, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{
 		Owner: "replica", Clock: newManualClock(time.Now()), Transactions: manager,
@@ -977,7 +977,7 @@ func TestRunnerRequiresDeclaredApprovalAndEnvironment(t *testing.T) {
 	spec := validSpec("protected")
 	spec.Environments = []string{"production"}
 	spec.Policy.RequiresApproval = true
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	_, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "replica", Environment: "staging"})
 	if !errors.Is(err, sequencer.ErrEnvironmentForbidden) {
 		t.Fatalf("NewRunner() error = %v", err)
@@ -1007,9 +1007,9 @@ func TestRunnerRejectsUnpersistableAuditMetadataBeforeHandlerEffects(t *testing.
 				called = true
 				return sequencer.Output{}, nil
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := memory.New()
-			runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", Approver: approverStub{approval: approval}})
+			runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", Approver: approverStub{approval: approval}}))
 			report, err := runner.Execute(context.Background())
 			if !errors.Is(err, sequencer.ErrResourceLimit) || called || report.Operations[0].State != sequencer.Blocked {
 				t.Fatalf("Execute() = %+v, %v; called = %t", report, err, called)
@@ -1029,11 +1029,11 @@ func TestRunnerRejectsUnpersistableAuditMetadataBeforeHandlerEffects(t *testing.
 		called = true
 		return sequencer.Output{}, nil
 	})
-	exactPlan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{exactSpec}, sequencer.PlanOptions{})
+	exactPlan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{exactSpec}, sequencer.PlanOptions{}))
 	exactStore := memory.New()
-	exactRunner, _ := sequencer.NewRunner(exactPlan, exactStore, sequencer.RunnerOptions{
+	exactRunner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(exactPlan, exactStore, sequencer.RunnerOptions{
 		Owner: "owner", Approver: approverStub{approval: exactApproval},
-	})
+	}))
 	exactReport, err := exactRunner.Execute(context.Background())
 	if err != nil || !called || exactReport.Operations[0].State != sequencer.Succeeded {
 		t.Fatalf("exact-boundary Execute() = %+v, %v; called = %t", exactReport, err, called)
@@ -1053,8 +1053,8 @@ func TestRunnerRejectsUnpersistableAuditMetadataBeforeHandlerEffects(t *testing.
 		called = true
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
-	runner, _ := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"}))
 	report, err := runner.Execute(context.Background())
 	if !errors.Is(err, sequencer.ErrResourceLimit) || called || report.Operations[0].State != sequencer.Failed {
 		t.Fatalf("Execute() = %+v, %v; called = %t", report, err, called)
@@ -1083,7 +1083,7 @@ func TestRunnerAcceptsExactObserverAndLeaseBoundaries(t *testing.T) {
 	}
 	equal := validSpec("runner.equal-lease")
 	equal.Policy.Timeout = time.Second
-	equalPlan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{equal}, sequencer.PlanOptions{})
+	equalPlan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{equal}, sequencer.PlanOptions{}))
 	if _, err := sequencer.NewRunner(equalPlan, memory.New(), sequencer.RunnerOptions{
 		Owner: "pod", LeaseDuration: time.Second,
 	}); !errors.Is(err, sequencer.ErrInvalidRunner) {
@@ -1096,7 +1096,7 @@ func TestRunnerAuditsApprovalDenialAsBlocked(t *testing.T) {
 
 	spec := validSpec("approval")
 	spec.Policy.RequiresApproval = true
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
 	runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{
 		Owner: "replica", Approver: approverStub{approval: sequencer.Approval{Actor: "operator", Reason: "change window closed"}},
@@ -1129,9 +1129,9 @@ func TestRunnerAuditsConditionalSkipWithoutInvokingHandler(t *testing.T) {
 		called = true
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
-	runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"})
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -1173,9 +1173,9 @@ func TestRunnerAuditsOnlyActualConditionReasons(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			spec := validSpec(sequencer.OperationID("audit-" + test.name))
 			spec.Condition = test.condition
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := memory.New()
-			runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"})
+			runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"}))
 			_, _ = runner.Execute(context.Background())
 			audit, err := store.Audit(context.Background(), spec.ID, spec.Version, 10)
 			if err != nil {
@@ -1209,9 +1209,9 @@ func TestRunnerSanitizesFailuresAndRecoversPanics(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			spec := validSpec(sequencer.OperationID(test.name))
 			spec.Handler = test.handler
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := memory.New()
-			runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"})
+			runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"}))
 			if _, err := runner.Execute(context.Background()); err == nil || test.wantErr != nil && !errors.Is(err, test.wantErr) {
 				t.Fatalf("Execute() error = %v, want %v", err, test.wantErr)
 			}
@@ -1255,9 +1255,9 @@ func TestRunnerFailsClosedOnOversizedOutput(t *testing.T) {
 	spec.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 		return sequencer.Output{Summary: string(make([]byte, sequencer.DefaultMaxOutputBytes+1))}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
-	runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"})
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"}))
 	if _, err := runner.Execute(context.Background()); !errors.Is(err, sequencer.ErrResourceLimit) {
 		t.Fatalf("Execute() error = %v, want ErrResourceLimit", err)
 	}
@@ -1287,9 +1287,9 @@ func TestRunnerFailsClosedOnOversizedOutput(t *testing.T) {
 	for index, output := range outputs {
 		spec := validSpec(sequencer.OperationID(fmt.Sprintf("output-%d", index)))
 		spec.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) { return output, nil })
-		plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+		plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 		store := memory.New()
-		runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"})
+		runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "replica"}))
 		if _, err := runner.Execute(context.Background()); !errors.Is(err, sequencer.ErrResourceLimit) {
 			t.Errorf("output %d error = %v", index, err)
 		}
@@ -1303,14 +1303,14 @@ func TestRunnerFailsClosedOnOversizedOutput(t *testing.T) {
 	validOutput.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 		return sequencer.Output{Summary: "done\n", Metadata: map[string]string{"count\n": "1\n"}}, nil
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{validOutput}, sequencer.PlanOptions{})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{validOutput}, sequencer.PlanOptions{}))
 	validStore := memory.New()
-	runner, _ = sequencer.NewRunner(plan, validStore, sequencer.RunnerOptions{Owner: "replica"})
+	runner = succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, validStore, sequencer.RunnerOptions{Owner: "replica"}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	history, _ = validStore.History(context.Background(), "valid-output", 1, 1)
-	if history[0].Output.Summary != "done" || history[0].Output.Metadata["count"] != "1" {
+	if len(history) == 0 || history[0].Output.Summary != "done" || history[0].Output.Metadata["count"] != "1" {
 		t.Fatalf("sanitized output = %+v", history[0].Output)
 	}
 
@@ -1318,9 +1318,9 @@ func TestRunnerFailsClosedOnOversizedOutput(t *testing.T) {
 	exactRawSummary.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 		return sequencer.Output{Summary: strings.Repeat(" ", sequencer.DefaultMaxOutputBytes)}, nil
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{exactRawSummary}, sequencer.PlanOptions{})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{exactRawSummary}, sequencer.PlanOptions{}))
 	exactRawStore := memory.New()
-	runner, _ = sequencer.NewRunner(plan, exactRawStore, sequencer.RunnerOptions{Owner: "replica"})
+	runner = succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, exactRawStore, sequencer.RunnerOptions{Owner: "replica"}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatalf("exact raw summary error = %v", err)
 	}
@@ -1343,14 +1343,14 @@ func TestRunnerFailsClosedOnOversizedOutput(t *testing.T) {
 	exactOutput.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 		return sequencer.Output{Summary: strings.Repeat("s", exactSummaryBytes), Metadata: exactMetadata}, nil
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{exactOutput}, sequencer.PlanOptions{})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{exactOutput}, sequencer.PlanOptions{}))
 	exactStore := memory.New()
-	runner, _ = sequencer.NewRunner(plan, exactStore, sequencer.RunnerOptions{Owner: "replica"})
+	runner = succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, exactStore, sequencer.RunnerOptions{Owner: "replica"}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatalf("exact bounded output error = %v", err)
 	}
 	history, _ = exactStore.History(context.Background(), exactOutput.ID, exactOutput.Version, 1)
-	if len(history[0].Output.Summary) != exactSummaryBytes ||
+	if len(history) == 0 || len(history[0].Output.Summary) != exactSummaryBytes ||
 		len(history[0].Output.Metadata) != sequencer.DefaultMaxOutputMetadata ||
 		len(history[0].Output.Metadata[strings.Repeat("k", 128)]) != 4_096 {
 		t.Fatalf("exact bounded output = %+v", history[0].Output)
@@ -1361,7 +1361,7 @@ func TestRunnerConstructorValidation(t *testing.T) {
 	t.Parallel()
 
 	store := memory.New()
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("a")}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("a")}, sequencer.PlanOptions{}))
 	if _, err := sequencer.NewRunner(nil, store, sequencer.RunnerOptions{Owner: "owner"}); !errors.Is(err, sequencer.ErrInvalidRunner) {
 		t.Fatalf("nil plan error = %v", err)
 	}
@@ -1398,7 +1398,7 @@ func TestRunnerConstructorValidation(t *testing.T) {
 	}
 	channelSpec := validSpec("channel")
 	channelSpec.Channel = "data"
-	channelPlan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{channelSpec}, sequencer.PlanOptions{})
+	channelPlan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{channelSpec}, sequencer.PlanOptions{}))
 	if _, err := sequencer.NewRunner(channelPlan, store, sequencer.RunnerOptions{Owner: "owner", Channels: []string{"data", "data"}}); !errors.Is(err, sequencer.ErrInvalidRunner) {
 		t.Fatalf("duplicate channels error = %v", err)
 	}
@@ -1411,7 +1411,7 @@ func TestRunnerConstructorValidation(t *testing.T) {
 	}
 	transactional := validSpec("transactional-missing")
 	transactional.Policy.WithinTransaction = true
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{transactional}, sequencer.PlanOptions{})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{transactional}, sequencer.PlanOptions{}))
 	if _, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"}); !errors.Is(err, sequencer.ErrInvalidRunner) {
 		t.Fatalf("transaction manager error = %v", err)
 	}
@@ -1456,7 +1456,7 @@ func TestRunnerFaultBoundariesAndAllowedFailure(t *testing.T) {
 	t.Parallel()
 
 	cause := errors.New("store failure")
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("a")}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{validSpec("a")}, sequencer.PlanOptions{}))
 	for name, faults := range map[string]sequencertest.Faults{
 		"register": {Register: cause},
 		"snapshot": {Snapshot: cause},
@@ -1466,7 +1466,7 @@ func TestRunnerFaultBoundariesAndAllowedFailure(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := sequencertest.NewFaultStore(memory.New(), faults)
-			runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"})
+			runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"}))
 			if _, err := runner.Execute(context.Background()); !errors.Is(err, cause) {
 				t.Fatalf("Execute() error = %v", err)
 			}
@@ -1484,8 +1484,8 @@ func TestRunnerFaultBoundariesAndAllowedFailure(t *testing.T) {
 		called = true
 		return sequencer.Output{}, nil
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{first, second}, sequencer.PlanOptions{})
-	runner, _ := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{first, second}, sequencer.PlanOptions{}))
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"}))
 	report, err := runner.Execute(context.Background())
 	if err != nil || report.Result != sequencer.RunPartial || !called || len(report.Operations) != 2 {
 		t.Fatalf("report = %+v, called = %t, error = %v", report, called, err)
@@ -1499,11 +1499,11 @@ func TestRunnerObserverApprovalConditionAndFailureClassifications(t *testing.T) 
 	observer := sequencer.ObserverFunc(func(event sequencer.Event) { events <- event })
 	spec := validSpec("approved")
 	spec.Policy.RequiresApproval = true
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
-	runner, _ := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
+	runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{
 		Owner: "owner", Approver: approverStub{approval: sequencer.Approval{Approved: true, Actor: "op", Reason: "ticket"}},
 		Observers: []sequencer.Observer{nil, observer},
-	})
+	}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
@@ -1535,9 +1535,9 @@ func TestRunnerObserverApprovalConditionAndFailureClassifications(t *testing.T) 
 			spec.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 				return sequencer.Output{}, test.err
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := memory.New()
-			runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"})
+			runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"}))
 			_, _ = runner.Execute(context.Background())
 			record, _ := store.Snapshot(context.Background(), spec.ID, 1)
 			if record.State != test.want {
@@ -1550,8 +1550,8 @@ func TestRunnerObserverApprovalConditionAndFailureClassifications(t *testing.T) 
 	condition.Condition = sequencer.ConditionFunc(func(context.Context, sequencer.Attempt) (sequencer.Decision, error) {
 		return sequencer.Decision{}, errors.New("condition")
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{condition}, sequencer.PlanOptions{})
-	runner, _ = sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{condition}, sequencer.PlanOptions{}))
+	runner = succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"}))
 	if _, err := runner.Execute(context.Background()); err == nil {
 		t.Fatal("condition error = nil")
 	}
@@ -1559,8 +1559,8 @@ func TestRunnerObserverApprovalConditionAndFailureClassifications(t *testing.T) 
 	emptyReason.Condition = sequencer.ConditionFunc(func(context.Context, sequencer.Attempt) (sequencer.Decision, error) {
 		return sequencer.Decision{}, nil
 	})
-	plan, _ = sequencer.CompilePlan([]sequencer.OperationSpec{emptyReason}, sequencer.PlanOptions{})
-	runner, _ = sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"})
+	plan = succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{emptyReason}, sequencer.PlanOptions{}))
+	runner = succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner"}))
 	if _, err := runner.Execute(context.Background()); err != nil {
 		t.Fatalf("empty condition reason error = %v", err)
 	}
@@ -1608,9 +1608,9 @@ func TestRunnerMakesDeclaredDeadLettersObservable(t *testing.T) {
 		spec.Handler = sequencer.HandlerFunc(func(context.Context, sequencer.Attempt) (sequencer.Output, error) {
 			return sequencer.Output{}, sequencer.Permanent(errors.New("permanent"))
 		})
-		plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+		plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 		store := memory.New()
-		runner, _ := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"})
+		runner := succeeded[*sequencer.Runner](t)(sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner"}))
 		report, err := runner.Execute(context.Background())
 		if !allowed && err == nil {
 			t.Fatal("Execute() error = nil")
@@ -1733,5 +1733,17 @@ func (policy inlineRetryPolicy) Do(ctx context.Context, operation func(context.C
 
 func (manager *transactionManager) Within(_ context.Context, execute func(context.Context, any) error) error {
 	manager.calls++
-	return execute(context.Background(), manager.transaction)
+	return execute(context.Background(), manager.transaction) //nolint:contextcheck // the fake transaction manager runs each transaction on its own fresh context.
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

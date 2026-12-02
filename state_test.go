@@ -30,6 +30,8 @@ func TestStateTransitionsAreExplicit(t *testing.T) {
 		sequencer.Canceled:      {sequencer.Eligible: true},
 		sequencer.Indeterminate: {sequencer.Eligible: true, sequencer.Succeeded: true, sequencer.Failed: true, sequencer.DeadLettered: true},
 		sequencer.DeadLettered:  {sequencer.Eligible: true},
+		sequencer.Skipped:       {},
+		sequencer.RolledBack:    {},
 	}
 	for _, from := range states {
 		for _, to := range states {

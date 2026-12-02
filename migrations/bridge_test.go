@@ -32,12 +32,12 @@ func TestBridgeValidationAndReaderFailure(t *testing.T) {
 	if _, err := migrations.New(nil); !errors.Is(err, migrations.ErrInvalidBridge) {
 		t.Fatalf("New(nil) error = %v", err)
 	}
-	bridge, _ := migrations.New(readerStub{})
+	bridge := succeeded[*migrations.Bridge](t)(migrations.New(readerStub{}))
 	if err := bridge.Assert(context.Background(), migrations.Prerequisite{}); !errors.Is(err, migrations.ErrInvalidBridge) {
 		t.Fatalf("Assert(empty) error = %v", err)
 	}
 	cause := errors.New("reader")
-	bridge, _ = migrations.New(readerStub{err: cause})
+	bridge = succeeded[*migrations.Bridge](t)(migrations.New(readerStub{err: cause}))
 	if err := bridge.Assert(context.Background(), migrations.Prerequisite{MinimumVersion: 1}); !errors.Is(err, cause) {
 		t.Fatalf("Assert(reader) error = %v", err)
 	}
@@ -50,4 +50,16 @@ type readerStub struct {
 
 func (reader readerStub) CurrentVersion(context.Context) (uint64, error) {
 	return reader.version, reader.err
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

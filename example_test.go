@@ -18,8 +18,16 @@ func ExampleRunner() {
 			return sequencer.Output{Summary: "normalized"}, nil
 		}),
 	}
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
-	runner, _ := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "example"})
+	plan, err := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	runner, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "example"})
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 	report, _ := runner.Execute(context.Background())
 	fmt.Println(report.Result, report.Operations[0].State)
 	// Output: 1 succeeded

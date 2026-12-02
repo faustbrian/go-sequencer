@@ -34,7 +34,7 @@ func TestAdapterRejectsInvalidDependenciesAndRequests(t *testing.T) {
 	if _, err := scheduler.New(nil); !errors.Is(err, scheduler.ErrInvalidAdapter) {
 		t.Fatalf("New(nil) error = %v", err)
 	}
-	adapter, _ := scheduler.New(&schedulerStub{})
+	adapter := succeeded[*scheduler.Adapter](t)(scheduler.New(&schedulerStub{}))
 	for _, request := range []scheduler.Request{
 		{Version: 1, EligibleAt: time.Now()},
 		{OperationID: "Invalid", Version: 1, EligibleAt: time.Now()},
@@ -47,7 +47,7 @@ func TestAdapterRejectsInvalidDependenciesAndRequests(t *testing.T) {
 		}
 	}
 	cause := errors.New("schedule")
-	adapter, _ = scheduler.New(&schedulerStub{err: cause})
+	adapter = succeeded[*scheduler.Adapter](t)(scheduler.New(&schedulerStub{err: cause}))
 	if err := adapter.Defer(context.Background(), "a", 1, time.Now()); !errors.Is(err, cause) {
 		t.Fatalf("Defer() error = %v", err)
 	}
@@ -61,4 +61,16 @@ type schedulerStub struct {
 func (stub *schedulerStub) Schedule(_ context.Context, request scheduler.Request) error {
 	stub.request = request
 	return stub.err
+}
+
+// succeeded fails the test when a constructor returns an error.
+func succeeded[T any](t testing.TB) func(T, error) T {
+	t.Helper()
+	return func(value T, err error) T {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("unexpected error = %v", err)
+		}
+		return value
+	}
 }

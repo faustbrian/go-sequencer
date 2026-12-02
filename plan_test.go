@@ -185,7 +185,7 @@ func TestPlanReturnsDefensiveOperationsAndLookup(t *testing.T) {
 	}
 	operations := plan.Operations()
 	snapshot := operations[0].Spec()
-	snapshot.Tags = []string{"mutated"}
+	snapshot.Tags = []string{"mutated"} //nolint:govet // unusedwrite: the write to the returned copy exercises plan isolation.
 	operation, ok := plan.Operation("a")
 	if !ok || len(operation.Spec().Tags) != 0 {
 		t.Fatalf("Operation(a) = %+v, %t", operation, ok)

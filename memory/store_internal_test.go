@@ -68,14 +68,18 @@ func TestStoreRejectsOwnershipAndRetryCounterOverflow(t *testing.T) {
 	if _, err := store.MarkRunning(context.Background(), claim.Ownership(), now); err != nil {
 		t.Fatal(err)
 	}
-	store.entries[key{id: "retry-overflow", version: 1}].record.RetryExceptions = ^uint(0)
+	overflow := store.entries[key{id: "retry-overflow", version: 1}]
+	if overflow == nil {
+		t.Fatal("retry-overflow entry is missing")
+	}
+	overflow.record.RetryExceptions = ^uint(0)
 	if err := store.Complete(context.Background(), sequencer.Completion{
 		Ownership: claim.Ownership(), State: sequencer.Retryable, At: now,
 		EligibleAt: now, RetryException: true,
 	}); !errors.Is(err, sequencer.ErrResourceLimit) {
 		t.Fatalf("Complete(retry overflow) error = %v", err)
 	}
-	current := store.entries[key{id: "retry-overflow", version: 1}].record
+	current := overflow.record
 	if current.State != sequencer.Running || current.RetryExceptions != ^uint(0) {
 		t.Fatalf("retry overflow mutated record: %+v", current)
 	}

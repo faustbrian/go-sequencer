@@ -40,7 +40,7 @@ func TestOversizedApprovalKeepsSafeBlockedAudit(t *testing.T) {
 						calls.Add(1)
 						return sequencer.Output{}, nil
 					})
-					plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+					plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 					base := memory.New()
 					var store sequencer.LeaseStore = base
 					if persistenceClock {
@@ -125,7 +125,7 @@ func TestApprovalRejectsControlOnlyAttributionBeforeHandler(t *testing.T) {
 					calls.Add(1)
 					return sequencer.Output{}, nil
 				})
-				plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+				plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 				store := memory.New()
 				options := sequencer.RunnerOptions{Owner: "owner", Approver: securityApprover(func(context.Context, sequencer.OperationSpec) (sequencer.Approval, error) {
 					approval := sequencer.Approval{Approved: true, Actor: "operator", Reason: "change window"}
@@ -197,7 +197,7 @@ func TestRunnerApprovalPreservesDecisionAndAudit(t *testing.T) {
 				ran = true
 				return sequencer.Output{Summary: "applied"}, nil
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			store := memory.New()
 			runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", Approver: securityApprover(func(context.Context, sequencer.OperationSpec) (sequencer.Approval, error) {
 				return sequencer.Approval{Approved: approved, Actor: "operator", Reason: "change window"}, nil
@@ -241,7 +241,7 @@ func TestApprovalDeadlineQuarantinesRunnerAndFleet(t *testing.T) {
 			})
 			replacement := validSpec("approval.b-replacement")
 			replacement.Handler = spec.Handler
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec, replacement}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec, replacement}, sequencer.PlanOptions{}))
 			store := newLeaseTrackingStore()
 			options := sequencer.RunnerOptions{Owner: "owner", HandlerStopWait: time.Millisecond, Approver: securityApprover(func(context.Context, sequencer.OperationSpec) (sequencer.Approval, error) {
 				close(started)
@@ -309,7 +309,7 @@ func TestApprovalDeadlineQuarantinesRunnerAndFleet(t *testing.T) {
 func TestRunnerApprovalPanicIsContainedAndRedacted(t *testing.T) {
 	spec := validSpec("approval.panic")
 	spec.Policy.RequiresApproval = true
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	store := memory.New()
 	runner, err := sequencer.NewRunner(plan, store, sequencer.RunnerOptions{Owner: "owner", Approver: securityApprover(func(context.Context, sequencer.OperationSpec) (sequencer.Approval, error) {
 		panic("private approval value")
@@ -371,7 +371,7 @@ func TestTransactionContextRetainsValuesAndParentCancellation(t *testing.T) {
 					return sequencer.Output{}, nil
 				}
 			})
-			plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+			plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 			runner, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner", Transactions: securityTransactions(func(_ context.Context, callback func(context.Context, any) error) error {
 				return callback(context.WithValue(transactionContext, transactionKey{}, "transaction value"), transaction)
 			})})
@@ -422,10 +422,10 @@ func TestTransactionCallbackAfterDeadlineCannotStartHandler(t *testing.T) {
 		handlerStarted <- struct{}{}
 		return sequencer.Output{}, nil
 	})
-	plan, _ := sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{})
+	plan := succeeded[*sequencer.Plan](t)(sequencer.CompilePlan([]sequencer.OperationSpec{spec}, sequencer.PlanOptions{}))
 	runner, err := sequencer.NewRunner(plan, memory.New(), sequencer.RunnerOptions{Owner: "owner", Transactions: securityTransactions(func(ctx context.Context, callback func(context.Context, any) error) error {
 		<-ctx.Done()
-		return callback(context.Background(), new(int))
+		return callback(context.Background(), new(int)) //nolint:contextcheck // the fake transaction commits on a fresh context after the caller's context has ended.
 	})})
 	if err != nil {
 		t.Fatal(err)

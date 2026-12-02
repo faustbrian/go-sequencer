@@ -1141,7 +1141,7 @@ func toUint(value int64) (uint, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%w: %d", errInvalidLedgerInteger, value)
 	}
-	return uint(parsed), nil //nolint:gosec // ParseUint limits parsed to the platform uint width.
+	return uint(parsed), nil
 }
 
 func toUint64(value int64) (uint64, error) {

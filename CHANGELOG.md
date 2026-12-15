@@ -7,6 +7,9 @@
 - Give the terminal `Skipped` and `RolledBack` states explicit empty
   transition sets for the Golib lint floor. Allowed transitions are
   unchanged.
+- Queue each observer's pending events in a bounded channel instead of a
+  slice under a mutex. The bound of 16, drop-when-full, in-order delivery,
+  panic isolation and the idle-exiting worker are unchanged.
 
 ### Documentation
 

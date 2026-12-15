@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -98,11 +99,11 @@ func TestObserverDropsEventsBeyondItsPendingCapacity(t *testing.T) {
 	}()
 	delivered := make(chan Event, 18)
 	var once sync.Once
-	observer := &boundedObserver{observer: ObserverFunc(func(event Event) {
+	observer := newBoundedObserver(ObserverFunc(func(event Event) {
 		once.Do(func() { close(started) })
 		<-release
 		delivered <- event
-	})}
+	}))
 	observer.notify(Event{Attempt: 1})
 	select {
 	case <-started:
@@ -113,27 +114,119 @@ func TestObserverDropsEventsBeyondItsPendingCapacity(t *testing.T) {
 		observer.notify(Event{Attempt: attempt})
 	}
 	close(release)
-	deadline := time.After(time.Second)
-	for {
-		observer.mu.Lock()
-		running := observer.running
-		observer.mu.Unlock()
-		if !running {
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatal("observer did not drain its bounded queue")
-		default:
-			time.Sleep(time.Millisecond)
-		}
-	}
+	waitForObserverIdle(t, observer)
 	if got := len(delivered); got != 17 {
 		t.Fatalf("delivered %d events, want one active plus 16 pending", got)
 	}
 	for attempt := uint(1); attempt <= 17; attempt++ {
 		if got := (<-delivered).Attempt; got != attempt {
 			t.Fatalf("delivered attempt %d, want %d", got, attempt)
+		}
+	}
+}
+
+func TestObserverIsolatesPanicsAndKeepsDelivering(t *testing.T) {
+	t.Parallel()
+
+	delivered := make(chan Event, 3)
+	observer := newBoundedObserver(ObserverFunc(func(event Event) {
+		delivered <- event
+		if event.Attempt == 1 {
+			panic("observer failure")
+		}
+	}))
+	for attempt := uint(1); attempt <= 3; attempt++ {
+		observer.notify(Event{Attempt: attempt})
+	}
+	waitForObserverIdle(t, observer)
+	if got := len(delivered); got != 3 {
+		t.Fatalf("delivered %d events, want 3 despite the panic", got)
+	}
+	for attempt := uint(1); attempt <= 3; attempt++ {
+		if got := (<-delivered).Attempt; got != attempt {
+			t.Fatalf("delivered attempt %d, want %d", got, attempt)
+		}
+	}
+}
+
+func TestObserverWorkerExitsWhenIdleAndRestartsOnNextEvent(t *testing.T) {
+	t.Parallel()
+
+	delivered := make(chan Event, 2)
+	observer := newBoundedObserver(ObserverFunc(func(event Event) { delivered <- event }))
+	observer.notify(Event{Attempt: 1})
+	waitForObserverIdle(t, observer)
+	observer.notify(Event{Attempt: 2})
+	waitForObserverIdle(t, observer)
+	for attempt := uint(1); attempt <= 2; attempt++ {
+		select {
+		case event := <-delivered:
+			if event.Attempt != attempt {
+				t.Fatalf("delivered attempt %d, want %d", event.Attempt, attempt)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("attempt %d was not delivered after the worker went idle", attempt)
+		}
+	}
+}
+
+func TestObserverKeepsEachNotifierInOrderUnderConcurrency(t *testing.T) {
+	t.Parallel()
+
+	const notifiers, perNotifier = 8, 200
+	var mu sync.Mutex
+	last := make(map[string]uint, notifiers)
+	var outOfOrder []string
+	observer := newBoundedObserver(ObserverFunc(func(event Event) {
+		mu.Lock()
+		defer mu.Unlock()
+		if previous, seen := last[event.Channel]; seen && event.Attempt <= previous {
+			outOfOrder = append(outOfOrder, event.Channel)
+		}
+		last[event.Channel] = event.Attempt
+	}))
+	var group sync.WaitGroup
+	for notifier := range notifiers {
+		group.Go(func() {
+			channel := strconv.Itoa(notifier)
+			for attempt := uint(1); attempt <= perNotifier; attempt++ {
+				observer.notify(Event{Channel: channel, Attempt: attempt})
+			}
+		})
+	}
+	group.Wait()
+	waitForObserverIdle(t, observer)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(outOfOrder) != 0 {
+		t.Fatalf("events delivered out of notify order for channels %v", outOfOrder)
+	}
+	if len(last) == 0 {
+		t.Fatal("no events delivered")
+	}
+}
+
+// waitForObserverIdle waits until the observer's delivery worker has exited
+// and fails if it left queued events behind.
+func waitForObserverIdle(t *testing.T, observer *boundedObserver) {
+	t.Helper()
+	deadline := time.After(time.Second)
+	for {
+		observer.mu.Lock()
+		running := observer.running
+		stranded := len(observer.pending)
+		observer.mu.Unlock()
+		if !running {
+			if stranded != 0 {
+				t.Fatalf("observer worker exited with %d events still queued", stranded)
+			}
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatal("observer worker did not drain and exit")
+		default:
+			time.Sleep(time.Millisecond)
 		}
 	}
 }

@@ -200,11 +200,16 @@ type Runner struct {
 	observers    []*boundedObserver
 }
 
+// observerQueueSize is how many events wait for one observer while its worker
+// delivers another; notify drops events beyond it.
+const observerQueueSize = 16
+
 type boundedObserver struct {
 	observer Observer
-	mu       sync.Mutex
-	queue    []observation
-	running  bool
+	pending  chan observation
+	// mu guards running, which is true while a delivery worker owns pending.
+	mu      sync.Mutex
+	running bool
 }
 
 type observation struct {
@@ -922,21 +927,24 @@ func newBoundedObservers(observers []Observer) []*boundedObserver {
 	bounded := make([]*boundedObserver, 0, len(observers))
 	for _, observer := range observers {
 		if observer != nil {
-			bounded = append(bounded, &boundedObserver{observer: observer})
+			bounded = append(bounded, newBoundedObserver(observer))
 		}
 	}
 	return bounded
 }
 
+func newBoundedObserver(observer Observer) *boundedObserver {
+	return &boundedObserver{observer: observer, pending: make(chan observation, observerQueueSize)}
+}
+
 func (observer *boundedObserver) notify(event Event) {
 	event.Err = observationError(event.Err)
-	item := observation{event: event}
-	observer.mu.Lock()
-	if len(observer.queue) >= 16 {
-		observer.mu.Unlock()
+	select {
+	case observer.pending <- observation{event: event}:
+	default:
 		return
 	}
-	observer.queue = append(observer.queue, item)
+	observer.mu.Lock()
 	if !observer.running {
 		observer.running = true
 		go observer.deliver()
@@ -944,21 +952,27 @@ func (observer *boundedObserver) notify(event Event) {
 	observer.mu.Unlock()
 }
 
+// deliver runs one observer's events in order and exits once pending is empty,
+// so an idle observer holds no goroutine. It clears running only under mu
+// after seeing pending empty, and notify enqueues before taking mu, so every
+// enqueued event is either seen here or starts a new worker.
 func (observer *boundedObserver) deliver() {
 	for {
-		observer.mu.Lock()
-		if len(observer.queue) == 0 {
-			observer.running = false
+		select {
+		case item := <-observer.pending:
+			func() {
+				defer func() { _ = recover() }()
+				observer.observer.Observe(item.event)
+			}()
+		default:
+			observer.mu.Lock()
+			if len(observer.pending) == 0 {
+				observer.running = false
+				observer.mu.Unlock()
+				return
+			}
 			observer.mu.Unlock()
-			return
 		}
-		item := observer.queue[0]
-		observer.queue = observer.queue[1:]
-		observer.mu.Unlock()
-		func() {
-			defer func() { _ = recover() }()
-			observer.observer.Observe(item.event)
-		}()
 	}
 }
 

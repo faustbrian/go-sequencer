@@ -2,11 +2,53 @@
   "schema_version": 2,
   "entries": [
     {
+      "rule_id": "context/no-background",
+      "path": "adapters/idempotency/adapter.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "cd65fd75893c888952255dfd24993555596a499646c8e0686b3c437c007608df",
+      "count": 2
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "adapters/lease/adapter.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "05a186fb16e59603fd2ebf730610a71b7d6215c448bcc16b4118cce7f52fa674",
+      "count": 1
+    },
+    {
       "rule_id": "callee-drops-context",
       "path": "fleet.go",
       "message_key": "callee-drops-context",
       "source_fingerprint": "6285a991b4118c9ff5afb4d1c5a66e1ea6a2fff8bd1d8a0e38dbc88aa2c0e640",
       "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "fleet.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "22f4f49fba20f96b026ad0d0ac4c408d8e6c89d72848ff84771d595ffd0b7c43",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "fleet.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "281f88e61af8142f23d11b529630d0ba2761ad52507865ed9669b8c6889cb6c6",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "fleet.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "7f7ee077b460957bc86caeecb7be591f8c8184b21f5ae4eaf58babaa174e84e3",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "fleet.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "ad3d1d37f87184dd39d839397175a64169d13d2d36bc88f2783e2cb90b45e68c",
+      "count": 2
     },
     {
       "rule_id": "nil-flow",
@@ -55,6 +97,34 @@
       "path": "memory/store_internal_test.go",
       "message_key": "nil-field-access",
       "source_fingerprint": "ac8f9e861c8e09b65f87dfe28faf051cba271540d55e3a5df3d728ec33481886",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/store.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "50d1be541d74bbafe9aa665ec5ddf1a0389f3273bf6d95f72048d99a7251245b",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "runner.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "2761c68d893b945bc90c655d067e63c983b36af3fd367495d044a7e08882d230",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "runner.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "2d940d4774577c8ec9cfba957c66288d2b5d5b425e0771b568e4a65524a739db",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "sequencertest/helpers.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "56b1bd19f64f734c2680bab9565723e0053747a7c2e8242f5416b7fd48b1135e",
       "count": 1
     }
   ]

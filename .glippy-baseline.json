@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "callee-drops-context",
+      "path": "fleet.go",
+      "message_key": "callee-drops-context",
+      "source_fingerprint": "6285a991b4118c9ff5afb4d1c5a66e1ea6a2fff8bd1d8a0e38dbc88aa2c0e640",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "fuzz_test.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "9ff4631c0f57df2e47d26d7610fd28e23bc44ada54f1a3049c84253385ce6d75",
+      "count": 2
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/lease_queue.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "e82cf3a5c7d5f4423e989468b48a0fc6ec6dac9a764f361373a4ce307cc7c82b",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/store.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "7f03d4992da96fed5223898eacf0d8d6df549583e7d57656fa9046f9196c9386",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/store.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "a02d6513580143b9bee8b09cb70ef80bc9a5da91f7e7e445ac3530bacb623649",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/store.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "c761d7f5bce6ec81b1ec23b76bddfd2c40185afe67c48eae3de7f448ab001b79",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/store.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "f239345be913354149076144a156433564767c5135ec0a0d930bd5c153b4ed60",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "memory/store_internal_test.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "ac8f9e861c8e09b65f87dfe28faf051cba271540d55e3a5df3d728ec33481886",
+      "count": 1
+    }
+  ]
+}

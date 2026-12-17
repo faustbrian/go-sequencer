@@ -2,7 +2,6 @@
 
 [![CI](https://github.com/faustbrian/go-sequencer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faustbrian/go-sequencer/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/badge/CodeQL-required-blue)](https://github.com/faustbrian/go-sequencer/actions/workflows/ci.yml)
-[![Mutation](https://img.shields.io/badge/mutation-local_and_scheduled-blue)](CONTRIBUTING.md#verification)
 [![Documentation](https://img.shields.io/badge/docs-structural_checks_in_CI-blue)](docs/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/faustbrian/go-sequencer/v2.svg)](https://pkg.go.dev/github.com/faustbrian/go-sequencer/v2)
 [![Release](https://img.shields.io/github/v/release/faustbrian/go-sequencer?sort=semver)](https://github.com/faustbrian/go-sequencer/releases)
@@ -115,10 +114,6 @@ Start with the [quickstart](docs/quickstart.md), then read the
 the [fleet operation contract](docs/kubernetes.md). All documentation is indexed in
 [docs/README.md](docs/README.md).
 
-The versioned [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v2.1.3/docs/ecosystem/README.md)
-and [Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v2.1.3/docs/ecosystem/design-language.md#package-families-and-selection)
-describe the shared design language, related packages, and composition rules.
-
 The [API guide](docs/api.md), [cookbook](docs/cookbook.md),
 [`sequencertest`](https://pkg.go.dev/github.com/faustbrian/go-sequencer/v2/sequencertest),
 [FAQ](docs/faq.md), [operations guide](docs/operations.md),
@@ -127,9 +122,6 @@ The [API guide](docs/api.md), [cookbook](docs/cookbook.md),
 [license](LICENSE) complete the adoption and support surface.
 
 For development, use Go 1.27.2 and `GOWORK=off go test ./...`.
-`make check`/`make ci` use bounded public-tool checks, including the declared
-PostgreSQL service and `integration` tests plus a selected lifecycle/admission
-race. Base-free checks run deterministic fuzz seeds/corpus; active fuzzing is
-explicit or selected for changed-source CI. `make check-full` retains full
-campaigns and online specification checks. See
+`scripts/check.sh` runs the same checks as CI, including the `integration`
+tests, which start PostgreSQL containers through Docker. See
 [contributing](CONTRIBUTING.md#verification) for standalone commands.

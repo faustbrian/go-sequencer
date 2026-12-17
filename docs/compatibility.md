@@ -38,18 +38,15 @@ old workers before retiring their route; v2 workers cannot claim legacy opaque
 checksums. Review the new handler cancellation acknowledgement and best-effort
 observer delivery contracts before rollout.
 
-The module manifest declares no owned runtime consumers. The released
-[go-library-tools v1.8.5 compatibility fixture](https://github.com/faustbrian/go-library-tools/tree/v1.8.5/release/compatibility-consumer)
-covers sequencer v1 only; it does not establish v2 compatibility. A v2 release
-requires its own clean public-consumer evidence. Retain v1 coverage when
-expanding a shared fixture to cover v2.
+The module has no owned runtime consumers. A v2 release requires its own
+clean public-consumer evidence.
 
 Each stable v2 release requires a reviewed API baseline, green required CI on
 the exact main source, and a successful release rehearsal. Publish a new
 immutable version tag, then verify that exact public module through a clean
-consumer before delivery is complete. Secret scanning uses the authenticated,
-checksum-pinned go-library-tools v2.1.3 contract; local results do not establish
-hosted CI or publication.
+consumer before delivery is complete. Secret scanning runs gitleaks, pinned in
+`tools/go.mod`, with `.gitleaks.toml`; local results do not establish hosted CI
+or publication.
 
 Embedded ledger migrations are versioned and forward-only: their Down sections
 retain history rather than reverse the schema. Application rollback must account
